@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영어 암송 코치</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f7de1">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f3f6fb;--card:#ffffff;--fg:#1c2433;--mut:#667186;--acc:#2f7de1;--ok:#1fa971;--bad:#d64545;--line:#dde4ee;--btn:#eaf0f9;--field:#ffffff;--who:#e3edfb;--onacc:#ffffff}
+body.dark{--bg:#10141c;--card:#1a2130;--fg:#e8edf5;--mut:#8b97ab;--acc:#4da3ff;--ok:#3ecf8e;--bad:#ff6b6b;--line:#2a3447;--btn:#222c40;--field:#0d1118;--who:#26324a;--onacc:#04101f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"Noto Sans KR",sans-serif;padding:14px;max-width:520px;margin-inline:auto}
+button,select,textarea,input{font:inherit;color:inherit}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:13px}
+.card{box-shadow:0 1px 3px rgba(20,40,80,.07);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg button{flex:1;padding:10px 4px;background:var(--btn);border:1px solid var(--line);border-radius:10px;font-size:14px}
+.seg button.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}
+.stat{display:flex;justify-content:space-between;text-align:center}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--mut)}
+.player{text-align:center}
+.stage{color:var(--acc);font-weight:700;font-size:15px}
+.line{min-height:140px;max-height:250px;overflow:auto;text-align:left;padding:8px 2px}
+.en{font-size:19px;font-weight:600;line-height:1.4;margin-top:8px}
+.ko{font-size:15px;color:var(--mut)}
+.who{display:inline-block;background:var(--who);border-radius:6px;padding:1px 8px;font-size:12px;margin-right:6px}
+.big{width:130px;height:130px;border-radius:50%;border:0;background:var(--acc);color:var(--onacc);font-size:52px;margin:6px auto;display:block}
+.ctrl{display:flex;justify-content:center;align-items:center;gap:22px}
+.ctrl .sm{width:78px;height:78px;border-radius:50%;border:1px solid var(--line);background:var(--btn);font-size:28px}
+.bar{height:6px;background:var(--btn);border-radius:3px;overflow:hidden;margin:6px 0 10px}
+.bar i{display:block;height:100%;width:0;background:var(--ok)}
+.setrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--mut);gap:10px}
+.setrow input[type=range]{flex:1}
+.hide .line .en,.hide .line .ko{filter:blur(12px)}
+.btn{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-size:15px}
+.btn.ok{background:var(--ok);color:var(--onacc);border-color:var(--ok);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+.grid i{aspect-ratio:1;border-radius:4px;background:var(--btn);font-size:9px;display:grid;place-items:center;color:var(--mut);font-style:normal}
+.grid i.d{background:var(--ok);color:var(--onacc)}
+.grid i.t{outline:2px solid var(--acc)}
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}
+textarea{min-height:150px}
+.chk{font-size:14px;margin-top:6px;line-height:1.7}
+.okc{color:var(--ok)}.badc{color:var(--bad)}
+details summary{cursor:pointer;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>🚗 영어 암송 코치</h1>
+<div class="sub" style="margin-bottom:12px">핸들 버튼: ⏭ 다음 단계 · ⏮ 처음부터 다시 · ⏯ 일시정지</div>
+
+<div class="card">
+  <div class="stat">
+    <div><b id="sDay">1</b><span>오늘은 Day</span></div>
+    <div><b id="sStreak">0</b><span>연속 학습일</span></div>
+    <div><b id="sCh">-</b><span>오늘의 신규 과</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="seg row" id="modeSeg">
+    <button data-m="am">출근·신규</button>
+    <button data-m="pm">퇴근·복습</button>
+    <button data-m="all">전체</button>
+    <button data-m="pick">직접 고르기</button>
+  </div>
+  <div id="pickBox" style="display:none;margin-top:10px"><select id="chSel"></select></div>
+  <div class="sub" id="plan" style="margin:10px 0 0"></div>
+</div>
+
+<div class="card player" id="player">
+  <div class="stage" id="stageName">준비됨</div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="line" id="line"><div class="ko">▶ 버튼을 누르면 시작합니다</div></div>
+  <div class="ctrl">
+    <button class="sm" id="bPrev" aria-label="처음부터 다시">⏮</button>
+    <button class="big" id="bPlay" aria-label="재생">▶</button>
+    <button class="sm" id="bNext" aria-label="다음 단계">⏭</button>
+  </div>
+  <div class="sub" id="curFile" style="margin-top:6px"></div>
+  <div class="setrow"><span>책 음성 속도</span><input type="range" id="arate" min="0.7" max="1.3" step="0.05" value="1"><span id="arateV">1×</span></div>
+  <div class="setrow"><span>폰 음성 속도(⑤⑥)</span><input type="range" id="rate" min="0.6" max="1.2" step="0.05" value="0.9"><span id="rateV">0.9×</span></div>
+  <div class="setrow"><span>따라 말할 시간(⑤⑥)</span><input type="range" id="gap" min="0.8" max="3" step="0.1" value="1.4"><span id="gapV">1.4×</span></div>
+  <div class="setrow"><span>화면 글자 가리기(운전)</span><input type="checkbox" id="hideTxt"></div>
+  <div class="setrow"><span>어두운 화면</span><input type="checkbox" id="darkMode"></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <button class="btn ok" id="bDone" style="flex:1">✔ 오늘 학습 완료</button>
+    <button class="btn" id="bVoices">폰 음성 점검</button>
+  </div>
+  <div class="sub" id="voiceInfo" style="margin:8px 0 0"></div>
+  <div class="sub" style="margin:10px 0 0">진도 (과별 신규 학습)</div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="card">
+  <details open>
+    <summary>🎧 책 음성 파일 점검</summary>
+    <div class="sub" style="margin:8px 0">고른 과의 음성 4개가 실제로 열리는지 확인합니다. (인터넷 필요)</div>
+    <div class="row"><button class="btn" id="bCheck" style="flex:1">선택한 과 점검</button></div>
+    <div class="chk" id="chkOut"></div>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>⚙ 파일 이름 · 내 폰에 받은 파일</summary>
+    <div class="sub" style="margin:8px 0">주소 형식: <span id="urlEx"></span></div>
+    <div class="row" style="flex-wrap:nowrap">
+      <div style="flex:1"><div class="sub">① 실시간</div><input type="text" id="s1"></div>
+      <div style="flex:1"><div class="sub">② 끊어읽기</div><input type="text" id="s2"></div>
+      <div style="flex:1"><div class="sub">③ 역할A</div><input type="text" id="s3"></div>
+      <div style="flex:1"><div class="sub">④ 역할B</div><input type="text" id="s4"></div>
+    </div>
+    <div class="sub" style="margin:12px 0 6px">받아 둔 mp3를 고르면 이 폰에 저장되어 <b>인터넷 없이</b> 재생됩니다. (여러 개 선택 가능)</div>
+    <label class="btn ok" for="fileIn" style="display:block;text-align:center;margin-bottom:8px">📂 mp3 파일 고르기 (여러 개)</label>
+    <input type="file" id="fileIn" multiple style="position:absolute;left:-9999px;opacity:0;width:1px;height:1px">
+    <label class="btn" for="fileIn2" style="display:block;text-align:center">🎵 오디오 앱으로 고르기 (대체 방법)</label>
+    <input type="file" id="fileIn2" accept="audio/mpeg,audio/*" multiple style="position:absolute;left:-9999px;opacity:0;width:1px;height:1px">
+    <div class="sub" style="margin-top:8px" id="openInfo"></div>
+    <div class="sub" id="fileMsg" style="margin-top:6px"></div>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>📘 책 글자 넣기 (화면 표시 · ⑤⑥단계용)</summary>
+    <div class="sub" style="margin:8px 0">과마다 <b>#번호 제목</b> 줄로 시작하고, 대사는 <b>A: 영어 | 한글</b> 한 줄씩. 1과부터 차례로 넣으세요.</div>
+    <textarea id="imp" placeholder="#2 자기소개 2
+A: Hello! | 안녕하세요!
+B: Hi! | 안녕!"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="bImp" style="flex:1">불러와서 저장</button>
+    </div>
+    <div class="sub" id="impMsg" style="margin:8px 0 0"></div>
+  </details>
+</div>
+
+<script>
+/* ---------- 기본 데이터 (1과) ---------- */
+const CH1=[];
+const TITLE1="자기소개 1";
+const BASE="https://v1.wisdomhouse.co.kr/mp3/englishbook_new/englishbook_new_";
+const STAGES=["① 책 음성: 실시간 대화","② 책 음성: 끊어 읽기","③ 책 음성: 역할 A 연습","④ 책 음성: 역할 B 연습","⑤ 한글 → 영어","⑥ 한글만 듣고 암송"];
+const KEY="enDrive.v2";
+let S={text:{},done:{},mode:"am",pick:1,suf:{1:"1",2:"2",3:"3A",4:"3B"}};
+try{const r=JSON.parse(localStorage.getItem(KEY));if(r){S=Object.assign(S,r);S.suf=Object.assign({1:"1",2:"2",3:"3A",4:"3B"},S.suf)}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=i=>document.getElementById(i);
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const nn=n=>String(n).padStart(2,"0");
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const fileName=(ch,st)=>"englishbook_new_"+nn(ch)+"-"+S.suf[st]+".mp3";
+
+/* ---------- 내 폰 저장소(IndexedDB) ---------- */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open("endrive",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function idbPut(k,v){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction("f","readwrite");t.objectStore("f").put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}
+async function idbGet(k){const d=await idb();return new Promise((ok,no)=>{const q=d.transaction("f").objectStore("f").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+async function idbCount(){const d=await idb();return new Promise((ok,no)=>{const q=d.transaction("f").objectStore("f").count();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+let urlCache={};
+async function audioUrl(ch,st){
+  const name=fileName(ch,st);
+  try{const b=await idbGet(name);if(b){if(!urlCache[name])urlCache[name]=URL.createObjectURL(b);return {url:urlCache[name],local:true,name}}}catch(e){}
+  return {url:BASE+nn(ch)+"-"+S.suf[st]+".mp3",local:false,name};
+}
+async function refreshFileMsg(){try{$("fileMsg").textContent="이 폰에 저장된 음성: "+(await idbCount())+"개"}catch(e){$("fileMsg").textContent="이 환경에서는 저장소를 쓸 수 없습니다."}}
+async function importFiles(e){
+  let ok=0,skip=0;
+  for(const f of e.target.files){
+    const m=f.name.match(/englishbook_new_(\d\d)-(1|2|3A|3B)/i);
+    if(!m){skip++;continue}
+    try{await idbPut("englishbook_new_"+m[1]+"-"+m[2].toUpperCase().replace(/^(\d)([ab])$/i,"$1$2")+".mp3",f);ok++}catch(err){skip++}
+  }
+  $("fileMsg").textContent=`${ok}개 저장, ${skip}개 건너뜀 (파일 이름이 englishbook_new_01-1.mp3 형태여야 합니다)`;
+  setTimeout(refreshFileMsg,2500);
+}
+$("fileIn").onchange=importFiles;$("fileIn2").onchange=importFiles;
+$("openInfo").textContent="열린 방식: "+location.protocol+" · "+(/Chrome\//.test(navigator.userAgent)&&!/wv\)|Version\//.test(navigator.userAgent)?"Chrome":"Chrome이 아닌 앱 안에서 열렸을 수 있음");
+
+/* ---------- 100일 계획 ---------- */
+const doneDays=()=>Object.keys(S.done).length;
+const dayNo=()=>S.done[todayStr()]?doneDays():doneDays()+1;
+const chOfDay=d=>Math.min(Math.ceil(d/3),30);
+function course(mode){
+  if(mode==="pick")return [{ch:+S.pick,stages:[1,2,3,4,5,6]}];
+  const d=dayNo(),n=chOfDay(d),items=[],rev=new Set();
+  [1,3,7,14].forEach(k=>{if(d-k>=1){const c=chOfDay(d-k);if(c!==n)rev.add(c)}});
+  if(mode!=="pm")items.push({ch:n,stages:[1,2,3,4]});
+  if(mode!=="am"){items.push({ch:n,stages:[5,6]});[...rev].forEach(c=>items.push({ch:c,stages:[5,6]}))}
+  return items;
+}
+function renderStats(){
+  $("sDay").textContent=dayNo();$("sCh").textContent=chOfDay(dayNo())+"과";
+  const t=new Date();let st=0;
+  for(let i=0;i<400;i++){const d=new Date(t.getTime()-i*864e5);const k=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();if(S.done[k])st++;else if(i>0)break}
+  $("sStreak").textContent=st;
+  const g=$("grid");g.innerHTML="";const cur=chOfDay(dayNo());
+  for(let i=1;i<=30;i++){const e=document.createElement("i");e.textContent=i;
+    if(i<cur)e.className="d";if(i===cur)e.className+=" t";g.appendChild(e)}
+  [...$("modeSeg").children].forEach(b=>b.classList.toggle("on",b.dataset.m===S.mode));
+  $("pickBox").style.display=S.mode==="pick"?"block":"none";
+  const it=course(S.mode);
+  $("plan").textContent=it.map(x=>`${x.ch}과 (${x.stages.map(s=>"①②③④⑤⑥"[s-1]).join("")})`).join(" → ");
+  $("urlEx").textContent=BASE+"01-1.mp3";
+  ["1","2","3","4"].forEach(k=>$("s"+k).value=S.suf[k]);
+}
+const sel=$("chSel");for(let i=1;i<=30;i++){const o=document.createElement("option");o.value=i;o.textContent=i+"과";sel.appendChild(o)}
+sel.value=S.pick;sel.onchange=()=>{S.pick=+sel.value;save();renderStats()};
+
+/* ---------- 재생 엔진 ---------- */
+const synth=window.speechSynthesis;let voices=[];
+const loadVoices=()=>{voices=synth?synth.getVoices():[];
+  const en=voices.filter(v=>/^en/i.test(v.lang)).length,ko=voices.filter(v=>/^ko/i.test(v.lang)).length;
+  $("voiceInfo").textContent=`폰 음성 — 영어 ${en}개 · 한국어 ${ko}개`+(en&&ko?"":" (설정 > 텍스트 음성 변환에서 설치)")};
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+const pickV=(lang,alt)=>{const L=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang));return L[alt?Math.min(1,L.length-1):0]||null};
+
+const AUD=new Audio();AUD.preload="auto";
+let tok=0,paused=false,replay=false,skipStage=false,interrupted=false,playing=false,audRes=null,inAudio=false;
+const rate=()=>+$("rate").value,gapM=()=>+$("gap").value;
+
+function waitFor(ms,my){return new Promise(res=>{let left=ms;const t=setInterval(()=>{
+  if(my!==tok){clearInterval(t);res()}else if(!paused){left-=100;if(left<=0){clearInterval(t);res()}}},100)})}
+async function untilResumed(my){while(paused&&my===tok)await waitFor(100,my)}
+async function speak(text,lang,who,my){
+  while(my===tok){
+    await untilResumed(my);if(my!==tok)return;
+    interrupted=false;
+    const ok=await new Promise(res=>{const u=new SpeechSynthesisUtterance(text);
+      u.lang=lang==="ko"?"ko-KR":"en-US";const v=pickV(lang==="ko"?"ko":"en",who==="B");if(v)u.voice=v;
+      u.rate=lang==="ko"?Math.min(rate()+0.1,1.2):rate();u.pitch=lang==="en"&&who==="B"?1.15:1;
+      u.onend=()=>res(true);u.onerror=()=>res(false);synth.speak(u)});
+    if(ok)return;if(!interrupted)return;if(replay||skipStage)return;
+  }
+}
+function cut(){interrupted=true;synth&&synth.cancel()}
+const gapMs=(t,mul=1)=>Math.max(1500,t.length*85)*gapM()*mul;
+
+function showText(lines,title,stage,pct,hi){
+  $("stageName").textContent=title+" · "+stage;$("prog").style.width=pct+"%";
+  $("line").innerHTML=lines.map((l,i)=>`<div class="en" style="${hi===i?"":"opacity:.55;font-size:16px"}"><span class="who">${l[0]}</span>${esc(l[1])}<div class="ko">${esc(l[2])}</div></div>`).join("");
+  if(hi>=0){const el=$("line").children[hi];el&&el.scrollIntoView({block:"nearest"})}
+}
+
+/* 책 음성 한 개 재생 */
+function playFile(info,my){
+  return new Promise(res=>{
+    audRes=res;inAudio=true;
+    AUD.onended=()=>res("end");
+    AUD.onerror=()=>res("err");
+    AUD.onloadedmetadata=()=>{};
+    AUD.ontimeupdate=()=>{if(AUD.duration)$("prog").style.width=(AUD.currentTime/AUD.duration*100)+"%"};
+    AUD.src=info.url;AUD.playbackRate=+$("arate").value;
+    $("curFile").textContent=(info.local?"📱 ":"🌐 ")+info.name;
+    AUD.play().catch(()=>res("err"));
+    if(paused)AUD.pause();
+  }).then(r=>{inAudio=false;audRes=null;return r});
+}
+
+async function playTTSLine(L,st,my,pct,title,lines,idx){
+  const [w,en,ko]=L;
+  showText(lines,title,STAGES[st-1],pct,idx);
+  await speak(ko,"ko",w,my);if(my!==tok||replay||skipStage)return;
+  await waitFor(gapMs(en,st===6?1.6:1.1),my);if(my!==tok||replay||skipStage)return;
+  await speak(en,"en",w,my);
+  if(my===tok&&!replay&&!skipStage)await waitFor(600,my);
+}
+
+async function runSession(){
+  const my=++tok;playing=true;paused=false;replay=false;skipStage=false;
+  setPlayUI();startKeepAlive();
+  const steps=[];course(S.mode).forEach(it=>it.stages.forEach(s=>steps.push({ch:it.ch,st:s})));
+  for(let si=0;si<steps.length&&my===tok;si++){
+    const {ch,st}=steps[si];const T=S.text[String(ch)];const title=ch+"과"+(T?" "+T.title:"");
+    skipStage=false;
+    if(st<=4){
+      const info=await audioUrl(ch,st);
+      if(T)showText(T.lines,title,STAGES[st-1],0,-1);else{$("stageName").textContent=title+" · "+STAGES[st-1];$("line").innerHTML='<div class="ko">이 과의 글자는 아직 없습니다. 음성만 재생합니다.</div>'}
+      let r;
+      do{replay=false;r=await playFile(info,my);if(r==="err"&&my===tok){$("curFile").textContent="⚠ 재생 실패: "+info.name;await waitFor(1500,my);break}}while(replay&&my===tok);
+    }else{
+      if(!T){continue}
+      for(let i=0;i<T.lines.length&&my===tok&&!skipStage;i++){
+        do{replay=false;await playTTSLine(T.lines[i],st,my,(i/T.lines.length)*100,title,T.lines,i)}while(replay&&my===tok);
+      }
+    }
+    if(my===tok&&!skipStage)await waitFor(800,my);
+  }
+  if(my===tok){playing=false;setPlayUI();stopKeepAlive();
+    $("stageName").textContent="코스 끝! 수고했어요 🎉";
+    $("line").innerHTML='<div class="ko">주차 후 ‘오늘 학습 완료’를 눌러 주세요.</div>'}
+}
+
+/* ---------- 컨트롤 ---------- */
+function setPlayUI(){$("bPlay").textContent=(!playing||paused)?"▶":"⏸";
+  if("mediaSession" in navigator)navigator.mediaSession.playbackState=(!playing||paused)?"paused":"playing"}
+function togglePlay(){
+  if(!playing){runSession();return}
+  paused=!paused;
+  if(inAudio){paused?AUD.pause():AUD.play().catch(()=>{})}
+  else{paused?cut():(interrupted=false)}
+  setPlayUI();
+}
+function nextStage(){if(!playing)return;skipStage=true;replay=false;paused=false;
+  if(inAudio){AUD.pause();audRes&&audRes("skip")}else cut();
+  setTimeout(()=>{skipStage=false},80);setPlayUI()}
+function prevLine(){if(!playing)return;paused=false;
+  if(inAudio){AUD.currentTime=0;AUD.play().catch(()=>{})}else{replay=true;cut()}
+  setPlayUI()}
+$("bPlay").onclick=togglePlay;$("bNext").onclick=nextStage;$("bPrev").onclick=prevLine;
+
+/* 무음 오디오(폰 음성 단계에서 앱을 살려 두기) + 미디어 세션 */
+let keep=null;
+function silentWav(){const n=8000,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+function startKeepAlive(){
+  try{if(!keep){keep=new Audio(silentWav());keep.loop=true;keep.volume=0.01}keep.play().catch(()=>{})}catch(e){}
+  try{if("mediaSession" in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({title:"영어 암송 코치",artist:"오늘의 코스"});
+    const h=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
+    h("play",togglePlay);h("pause",togglePlay);h("nexttrack",nextStage);h("previoustrack",prevLine)}}catch(e){}
+  try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
+}
+function stopKeepAlive(){try{keep&&keep.pause()}catch(e){}}
+
+/* ---------- 설정 · 기타 ---------- */
+$("arate").oninput=()=>{const v=+$("arate").value;$("arateV").textContent=v+"×";AUD.playbackRate=v};
+$("rate").oninput=()=>$("rateV").textContent=(+$("rate").value)+"×";
+$("gap").oninput=()=>$("gapV").textContent=(+$("gap").value).toFixed(1)+"×";
+$("darkMode").checked=!!S.dark;document.body.classList.toggle("dark",!!S.dark);
+$("darkMode").onchange=e=>{S.dark=e.target.checked;document.body.classList.toggle("dark",S.dark);save()};
+$("hideTxt").onchange=e=>$("player").classList.toggle("hide",e.target.checked);
+$("modeSeg").onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;S.mode=m;save();renderStats()};
+$("bDone").onclick=()=>{S.done[todayStr()]=1;save();renderStats()};
+$("bVoices").onclick=()=>{loadVoices();if(synth){const u=new SpeechSynthesisUtterance("Hello, this is a voice test.");u.lang="en-US";synth.speak(u);
+  const k=new SpeechSynthesisUtterance("한국어 음성 점검입니다.");k.lang="ko-KR";synth.speak(k)}};
+["1","2","3","4"].forEach(k=>$("s"+k).onchange=()=>{S.suf[k]=$("s"+k).value.trim()||S.suf[k];save()});
+
+$("bCheck").onclick=async()=>{
+  const ch=S.mode==="pick"?+S.pick:chOfDay(dayNo());const out=$("chkOut");out.innerHTML=`${ch}과 확인 중…`;
+  const rows=[];
+  for(let st=1;st<=4;st++){
+    const info=await audioUrl(ch,st);
+    const r=await new Promise(res=>{const a=new Audio();a.preload="metadata";const t=setTimeout(()=>res("시간 초과"),10000);
+      a.onloadedmetadata=()=>{clearTimeout(t);res("OK "+Math.round(a.duration)+"초")};a.onerror=()=>{clearTimeout(t);res("없음/열리지 않음")};a.src=info.url});
+    rows.push(`<div class="${r.startsWith("OK")?"okc":"badc"}">${info.local?"📱":"🌐"} ${info.name} — ${r}</div>`);
+    out.innerHTML=`${ch}과<br>`+rows.join("");
+  }
+};
+
+function parse(txt){
+  const out=[];let cur=null;
+  txt.split(/\r?\n/).forEach(raw=>{const l=raw.trim();if(!l)return;
+    if(l[0]==="#"){const m=l.replace(/^#+\s*/,"").match(/^(\d+)\s*과?\s*(.*)$/);cur={num:m?+m[1]:null,title:m?m[2]:l.replace(/^#+\s*/,""),lines:[]};out.push(cur);return}
+    const m=l.match(/^([AB])\s*[:：]\s*(.+?)\s*\|\s*(.+)$/i);
+    if(m&&cur)cur.lines.push([m[1].toUpperCase(),m[2],m[3]])});
+  return out.filter(c=>c.lines.length);
+}
+$("bImp").onclick=()=>{const c=parse($("imp").value);
+  if(!c.length||c.some(x=>!x.num)){$("impMsg").textContent="‘#번호 제목’ 줄(예: #2 자기소개 2)과 ‘A: 영어 | 한글’ 형식을 확인해 주세요.";return}
+  c.forEach(x=>{S.text[String(x.num)]={title:x.title,lines:x.lines}});save();
+  $("impMsg").textContent=`${c.map(x=>x.num+"과").join(", ")} 저장 (글자가 있는 과: ${Object.keys(S.text).length}개)`};
+
+renderStats();refreshFileMsg();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
