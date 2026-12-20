@@ -24,7 +24,7 @@ h1{font-size:19px;margin:4px 0 2px}
 .stat span{font-size:12px;color:var(--mut)}
 .player{text-align:center}
 .stage{color:var(--acc);font-weight:700;font-size:15px}
-.line{min-height:140px;max-height:250px;overflow:auto;text-align:left;padding:8px 2px}
+.line{min-height:150px;max-height:46vh;overflow:auto;text-align:left;padding:4px 2px;-webkit-overflow-scrolling:touch}
 .en{font-size:19px;font-weight:600;line-height:1.4;margin-top:8px}
 .ko{font-size:15px;color:var(--mut)}
 .who{display:inline-block;background:var(--who);border-radius:6px;padding:1px 8px;font-size:12px;margin-right:6px}
@@ -35,7 +35,7 @@ h1{font-size:19px;margin:4px 0 2px}
 .bar i{display:block;height:100%;width:0;background:var(--ok)}
 .setrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--mut);gap:10px}
 .setrow input[type=range]{flex:1}
-.hide .line .en,.hide .line .ko{filter:blur(12px)}
+.hide .line .en-t,.hide .line .ko,.hide .intro{filter:blur(12px)}
 .btn{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-size:15px}
 .btn.ok{background:var(--ok);color:var(--onacc);border-color:var(--ok);font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
@@ -47,6 +47,17 @@ textarea{min-height:150px}
 .chk{font-size:14px;margin-top:6px;line-height:1.7}
 .okc{color:var(--ok)}.badc{color:var(--bad)}
 details summary{cursor:pointer;font-weight:700}
+:root{--fs:19px;--hiBg:#fff1c2}
+body.dark{--hiBg:#3a3320}
+.ln{padding:8px 10px;border-radius:10px;margin:4px 0;line-height:1.4}
+.ln .en-t{font-size:var(--fs);font-weight:600}
+.ln .ko{font-size:calc(var(--fs) - 4px);margin-top:2px}
+.ln.hi{background:var(--hiBg)}
+.dimmed .ln:not(.hi){opacity:.6}
+.noko .ko{display:none}
+.noen .en-t{display:none}
+.msg{font-size:15px;color:var(--mut)}
+.intro{padding:6px 4px}.intro b{font-size:18px}.intro p{font-size:16px;line-height:1.6;margin:8px 0 0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -76,7 +87,8 @@ details summary{cursor:pointer;font-weight:700}
 <div class="card player" id="player">
   <div class="stage" id="stageName">준비됨</div>
   <div class="bar"><i id="prog"></i></div>
-  <div class="line" id="line"><div class="ko">▶ 버튼을 누르면 시작합니다</div></div>
+  <div class="sub" id="cntLine" style="margin:-4px 0 6px"></div>
+  <div class="line" id="line"><div class="msg">▶ 버튼을 누르면 시작합니다</div></div>
   <div class="ctrl">
     <button class="sm" id="bPrev" aria-label="처음부터 다시">⏮</button>
     <button class="big" id="bPlay" aria-label="재생">▶</button>
@@ -88,6 +100,11 @@ details summary{cursor:pointer;font-weight:700}
   <div class="setrow"><span>따라 말할 시간(⑤⑥)</span><input type="range" id="gap" min="0.8" max="3" step="0.1" value="1.4"><span id="gapV">1.4×</span></div>
   <div class="setrow"><span>화면 글자 가리기(운전)</span><input type="checkbox" id="hideTxt"></div>
   <div class="setrow"><span>어두운 화면</span><input type="checkbox" id="darkMode"></div>
+  <div class="setrow"><span>강의 소개 듣기(한글 설명)</span><input type="checkbox" id="introOn"></div>
+  <div class="setrow"><span>영어 글자 표시</span><input type="checkbox" id="showEn"></div>
+  <div class="setrow"><span>한글 뜻 표시</span><input type="checkbox" id="showKo"></div>
+  <div class="setrow"><span>글자 따라가기(추정)</span><input type="checkbox" id="follow"></div>
+  <div class="setrow"><span>글자 크기</span><select id="fsSel" style="width:auto"><option value="16">작게</option><option value="19">보통</option><option value="23">크게</option><option value="27">아주 크게</option></select></div>
 </div>
 
 <div class="card">
@@ -98,6 +115,14 @@ details summary{cursor:pointer;font-weight:700}
   <div class="sub" id="voiceInfo" style="margin:8px 0 0"></div>
   <div class="sub" style="margin:10px 0 0">진도 (과별 신규 학습)</div>
   <div class="grid" id="grid"></div>
+</div>
+
+<div class="card">
+  <details open>
+    <summary>📊 과별 청취 횟수</summary>
+    <div class="sub" style="margin:8px 0">한 단계를 끝까지 들으면 1회로 셉니다. (건너뛰면 세지 않음)</div>
+    <div class="chk" id="cntList"></div>
+  </details>
 </div>
 
 <div class="card">
@@ -147,11 +172,13 @@ B: Hi! | 안녕!"></textarea>
 /* ---------- 기본 데이터 (1과) ---------- */
 const CH1=[];
 const TITLE1="자기소개 1";
+const DEFAULT_SUM={"1":"신입 학생 써니가 영어 선생님께 자기소개를 합니다. 써니는 Hello와 Thank you만 자신 있다고 말하고, 음식과 잠을 좋아한다고 서툴게 소개합니다. 선생님은 I love trying new types of food and taking naps처럼 더 자연스러운 표현을 알려 줍니다. 마지막으로 써니는 여행에서 현지인과 대화하고, 식당에서 걱정 없이 주문하는 것이 영어 공부의 목표라고 말합니다."};
 const BASE="https://v1.wisdomhouse.co.kr/mp3/englishbook_new/englishbook_new_";
 const STAGES=["① 책 음성: 실시간 대화","② 책 음성: 끊어 읽기","③ 책 음성: 역할 A 연습","④ 책 음성: 역할 B 연습","⑤ 한글 → 영어","⑥ 한글만 듣고 암송"];
 const KEY="enDrive.v2";
-let S={text:{},done:{},mode:"am",pick:1,suf:{1:"1",2:"2",3:"3A",4:"3B"}};
+let S={text:{},done:{},mode:"am",pick:1,suf:{1:"1",2:"2",3:"3A",4:"3B"},count:{},fs:19,showEn:true,showKo:true,follow:true,intro:true};
 try{const r=JSON.parse(localStorage.getItem(KEY));if(r){S=Object.assign(S,r);S.suf=Object.assign({1:"1",2:"2",3:"3A",4:"3B"},S.suf)}}catch(e){}
+S.count=S.count||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=i=>document.getElementById(i);
 const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
@@ -243,10 +270,40 @@ async function speak(text,lang,who,my){
 function cut(){interrupted=true;synth&&synth.cancel()}
 const gapMs=(t,mul=1)=>Math.max(1500,t.length*85)*gapM()*mul;
 
-function showText(lines,title,stage,pct,hi){
+function showText(lines,title,stage,pct,hi,dim){
   $("stageName").textContent=title+" · "+stage;$("prog").style.width=pct+"%";
-  $("line").innerHTML=lines.map((l,i)=>`<div class="en" style="${hi===i?"":"opacity:.55;font-size:16px"}"><span class="who">${l[0]}</span>${esc(l[1])}<div class="ko">${esc(l[2])}</div></div>`).join("");
+  $("line").className="line"+(dim?" dimmed":"");
+  $("line").innerHTML=lines.map((l,i)=>`<div class="ln${hi===i?" hi":""}"><span class="who">${l[0]}</span><span class="en-t">${esc(l[1])}</span><div class="ko">${esc(l[2])}</div></div>`).join("");
+  lastHi=hi;
   if(hi>=0){const el=$("line").children[hi];el&&el.scrollIntoView({block:"nearest"})}
+}
+let lastHi=-1,ctx=null;
+function setHi(i){if(i===lastHi)return;lastHi=i;const ch=$("line").children;
+  for(let k=0;k<ch.length;k++)ch[k].classList.toggle("hi",k===i);
+  const el=ch[i];el&&el.scrollIntoView({block:"nearest",behavior:"smooth"})}
+
+/* ---------- 청취 횟수 ---------- */
+function cnt(ch){const c=S.count[ch]||{};let t=0;for(let k=1;k<=6;k++)t+=c[k]||0;return {t,c}}
+const brk=c=>`①${c[1]||0} ②${c[2]||0} ③${c[3]||0} ④${c[4]||0} ⑤${c[5]||0} ⑥${c[6]||0}`;
+function renderCount(ch){const {t,c}=cnt(ch);$("cntLine").textContent=`${ch}과 누적 청취 ${t}회 · ${brk(c)}`}
+function renderCountList(){
+  const rows=[];
+  for(let i=1;i<=30;i++){const {t,c}=cnt(i);if(!t)continue;const T=S.text[String(i)];
+    rows.push(`<div>${i}과${T?" "+esc(T.title):""} — <b>${t}회</b> <span class="sub">(${brk(c)})</span></div>`)}
+  $("cntList").innerHTML=rows.join("")||'<div class="sub">아직 기록이 없습니다.</div>';
+}
+function bump(ch,st){S.count[ch]=S.count[ch]||{};S.count[ch][st]=(S.count[ch][st]||0)+1;save();renderCount(ch);renderCountList()}
+
+/* ---------- 강의 소개 ---------- */
+async function intro(ch,T,my,review){
+  if(!S.intro)return;
+  const title=T?T.title:"";const sum=(T&&T.summary)||DEFAULT_SUM[String(ch)]||"";
+  $("stageName").textContent=ch+"과 소개";$("prog").style.width="0%";$("line").className="line";
+  $("line").innerHTML=`<div class="intro"><b>${ch}과${title?" · "+esc(title):""}</b>${review||!sum?"":`<p>${esc(sum)}</p>`}</div>`;
+  const msg=review?`${ch}과 복습입니다.${title?" 주제는 "+title+"입니다.":""}`:`${ch}과. ${title?"주제는 "+title+"입니다. ":""}${sum}`;
+  await speak(msg,"ko","A",my);
+  if(my===tok&&!skipStage)await waitFor(700,my);
+  skipStage=false;
 }
 
 /* 책 음성 한 개 재생 */
@@ -256,7 +313,9 @@ function playFile(info,my){
     AUD.onended=()=>res("end");
     AUD.onerror=()=>res("err");
     AUD.onloadedmetadata=()=>{};
-    AUD.ontimeupdate=()=>{if(AUD.duration)$("prog").style.width=(AUD.currentTime/AUD.duration*100)+"%"};
+    AUD.ontimeupdate=()=>{if(!AUD.duration)return;const f=AUD.currentTime/AUD.duration;$("prog").style.width=(f*100)+"%";
+      if(ctx&&ctx.st===1&&S.follow){const w=ctx.lines.map(l=>l[1].length+12),tot=w.reduce((a,b)=>a+b,0);let acc=0,i=0;
+        for(;i<w.length;i++){acc+=w[i]/tot;if(f<=acc)break}setHi(Math.min(i,w.length-1))}};
     AUD.src=info.url;AUD.playbackRate=+$("arate").value;
     $("curFile").textContent=(info.local?"📱 ":"🌐 ")+info.name;
     AUD.play().catch(()=>res("err"));
@@ -266,7 +325,7 @@ function playFile(info,my){
 
 async function playTTSLine(L,st,my,pct,title,lines,idx){
   const [w,en,ko]=L;
-  showText(lines,title,STAGES[st-1],pct,idx);
+  showText(lines,title,STAGES[st-1],pct,idx,true);
   await speak(ko,"ko",w,my);if(my!==tok||replay||skipStage)return;
   await waitFor(gapMs(en,st===6?1.6:1.1),my);if(my!==tok||replay||skipStage)return;
   await speak(en,"en",w,my);
@@ -279,23 +338,31 @@ async function runSession(){
   const steps=[];course(S.mode).forEach(it=>it.stages.forEach(s=>steps.push({ch:it.ch,st:s})));
   for(let si=0;si<steps.length&&my===tok;si++){
     const {ch,st}=steps[si];const T=S.text[String(ch)];const title=ch+"과"+(T?" "+T.title:"");
-    skipStage=false;
+    skipStage=false;renderCount(ch);
+    if(si===0||steps[si-1].ch!==ch){await intro(ch,T,my,st>=5&&S.mode!=="pick")}
+    if(my!==tok)break;
     if(st<=4){
       const info=await audioUrl(ch,st);
-      if(T)showText(T.lines,title,STAGES[st-1],0,-1);else{$("stageName").textContent=title+" · "+STAGES[st-1];$("line").innerHTML='<div class="ko">이 과의 글자는 아직 없습니다. 음성만 재생합니다.</div>'}
+      if(T)showText(T.lines,title,STAGES[st-1],0,-1,st===1&&S.follow);
+      else{$("stageName").textContent=title+" · "+STAGES[st-1];$("line").className="line";$("line").innerHTML='<div class="msg">이 과의 글자는 아직 없습니다. 음성만 재생합니다.</div>'}
+      ctx=T?{lines:T.lines,st}:null;
       let r;
       do{replay=false;r=await playFile(info,my);if(r==="err"&&my===tok){$("curFile").textContent="⚠ 재생 실패: "+info.name;await waitFor(1500,my);break}}while(replay&&my===tok);
+      ctx=null;
+      if(r==="end"&&my===tok)bump(ch,st);
     }else{
       if(!T){continue}
-      for(let i=0;i<T.lines.length&&my===tok&&!skipStage;i++){
+      let i;
+      for(i=0;i<T.lines.length&&my===tok&&!skipStage;i++){
         do{replay=false;await playTTSLine(T.lines[i],st,my,(i/T.lines.length)*100,title,T.lines,i)}while(replay&&my===tok);
       }
+      if(my===tok&&!skipStage&&i>=T.lines.length)bump(ch,st);
     }
     if(my===tok&&!skipStage)await waitFor(800,my);
   }
   if(my===tok){playing=false;setPlayUI();stopKeepAlive();
-    $("stageName").textContent="코스 끝! 수고했어요 🎉";
-    $("line").innerHTML='<div class="ko">주차 후 ‘오늘 학습 완료’를 눌러 주세요.</div>'}
+    $("stageName").textContent="코스 끝! 수고했어요 🎉";$("line").className="line";
+    $("line").innerHTML='<div class="msg">주차 후 ‘오늘 학습 완료’를 눌러 주세요.</div>'}
 }
 
 /* ---------- 컨트롤 ---------- */
@@ -361,15 +428,33 @@ $("bCheck").onclick=async()=>{
 function parse(txt){
   const out=[];let cur=null;
   txt.split(/\r?\n/).forEach(raw=>{const l=raw.trim();if(!l)return;
-    if(l[0]==="#"){const m=l.replace(/^#+\s*/,"").match(/^(\d+)\s*과?\s*(.*)$/);cur={num:m?+m[1]:null,title:m?m[2]:l.replace(/^#+\s*/,""),lines:[]};out.push(cur);return}
+    if(l[0]==="#"){const m=l.replace(/^#+\s*/,"").match(/^(\d+)\s*과?\s*(.*)$/);cur={num:m?+m[1]:null,title:m?m[2]:l.replace(/^#+\s*/,""),summary:"",lines:[]};out.push(cur);return}
+    const sm=l.match(/^요약\s*[:：]\s*(.+)$/);if(sm&&cur){cur.summary=sm[1];return}
     const m=l.match(/^([AB])\s*[:：]\s*(.+?)\s*\|\s*(.+)$/i);
     if(m&&cur)cur.lines.push([m[1].toUpperCase(),m[2],m[3]])});
-  return out.filter(c=>c.lines.length);
+  return out.filter(c=>c.lines.length||c.summary);
 }
 $("bImp").onclick=()=>{const c=parse($("imp").value);
   if(!c.length||c.some(x=>!x.num)){$("impMsg").textContent="‘#번호 제목’ 줄(예: #2 자기소개 2)과 ‘A: 영어 | 한글’ 형식을 확인해 주세요.";return}
-  c.forEach(x=>{S.text[String(x.num)]={title:x.title,lines:x.lines}});save();
-  $("impMsg").textContent=`${c.map(x=>x.num+"과").join(", ")} 저장 (글자가 있는 과: ${Object.keys(S.text).length}개)`};
+  const ok=[],bad=[];
+  c.forEach(x=>{const k=String(x.num);
+    if(x.lines.length){S.text[k]={title:x.title||(S.text[k]&&S.text[k].title)||"",lines:x.lines,summary:x.summary||(S.text[k]&&S.text[k].summary)||""};ok.push(x.num+"과")}
+    else if(S.text[k]){S.text[k].summary=x.summary;ok.push(x.num+"과 요약")}
+    else bad.push(x.num+"과")});
+  save();renderCountList();
+  $("impMsg").textContent=(ok.length?ok.join(", ")+" 저장. ":"")+(bad.length?bad.join(", ")+"는 대화가 없어 요약만으로는 저장할 수 없습니다.":"");
+};
+
+/* ---------- 화면 표시 설정 ---------- */
+function applyView(){$("player").classList.toggle("noen",!S.showEn);$("player").classList.toggle("noko",!S.showKo);
+  document.documentElement.style.setProperty("--fs",S.fs+"px")}
+$("introOn").checked=!!S.intro;$("showEn").checked=!!S.showEn;$("showKo").checked=!!S.showKo;$("follow").checked=!!S.follow;$("fsSel").value=String(S.fs);
+$("introOn").onchange=e=>{S.intro=e.target.checked;save()};
+$("showEn").onchange=e=>{S.showEn=e.target.checked;save();applyView()};
+$("showKo").onchange=e=>{S.showKo=e.target.checked;save();applyView()};
+$("follow").onchange=e=>{S.follow=e.target.checked;save()};
+$("fsSel").onchange=e=>{S.fs=+e.target.value;save();applyView()};
+applyView();renderCountList();
 
 renderStats();refreshFileMsg();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
